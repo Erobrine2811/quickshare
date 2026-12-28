@@ -1,0 +1,42 @@
+name: Bug report
+description: Something doesn't work
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen again?
+      placeholder: |
+        1. Open QuickShare on the Mac
+        2. Click Share next to the iPhone
+        3. …
+    validations:
+      required: true
+  - type: dropdown
+    id: direction
+    attributes:
+      label: Which way were you sharing?
+      options: [Mac to Mac, Mac to iPhone, iPhone to Mac, iPhone to iPhone, Not sharing]
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: macOS 26.6 (Apple silicon), iOS 26.2, Tailscale 1.104
+    validations:
+      required: true
+  - type: textarea
+    id: crash
+    attributes:
+      label: Crash report
+      description: >
+        If the Mac app crashed, open Finder, choose Go > Go to Folder, enter ~/Library/Logs/DiagnosticReports
+        and attach the newest file that starts with QuickShare. Remove Tailscale addresses and names you want to keep private.

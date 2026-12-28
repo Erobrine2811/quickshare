@@ -1,0 +1,86 @@
+# Run `xcodegen` after changing this file or adding source files.
+name: QuickShare
+options:
+  bundleIdPrefix: com.erikcapkovic
+  deploymentTarget: { iOS: "17.4", macOS: "14.4" }
+configFiles:
+  Debug: Config.xcconfig
+  Release: Config.xcconfig
+settings:
+  SWIFT_VERSION: "5.0"
+  CODE_SIGN_STYLE: Automatic
+  MARKETING_VERSION: "1.0"
+  CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  QuickShare-Mac:
+    type: application
+    platform: macOS
+    sources: [Shared, { path: App, excludes: [iOS] }]
+    settings:
+      PRODUCT_NAME: QuickShare
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).mac
+      ENABLE_HARDENED_RUNTIME: YES
+    info:
+      path: Generated/Mac-Info.plist
+      properties:
+        LSApplicationCategoryType: public.app-category.utilities
+        LSUIElement: true
+
+  QuickShare-iPhone:
+    type: application
+    platform: iOS
+    sources: [Shared, { path: App, excludes: [Mac] }, Broadcast/BroadcastTarget.swift]
+    dependencies: [{ target: Broadcast }]
+    settings:
+      PRODUCT_NAME: QuickShare
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID)
+      TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: Generated/iPhone-Info.plist
+      properties:
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: &orientations
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    entitlements: &entitlements
+      path: Generated/iPhone.entitlements
+      properties:
+        keychain-access-groups: [$(AppIdentifierPrefix)$(APP_ID)]
+
+  Broadcast:
+    type: app-extension
+    platform: iOS
+    sources: [Shared, Broadcast]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).broadcast
+    info:
+      path: Generated/Broadcast-Info.plist
+      properties:
+        CFBundleDisplayName: QuickShare
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
+          RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer
+    entitlements: *entitlements
+
+  Tests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests]
+    dependencies: [{ target: QuickShare-Mac }]
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+      TEST_HOST: $(BUILT_PRODUCTS_DIR)/QuickShare.app/Contents/MacOS/QuickShare
+      BUNDLE_LOADER: $(TEST_HOST)
+
+schemes:
+  QuickShare-Mac:
+    build: { targets: { QuickShare-Mac: all } }
+    test: { targets: [Tests] }
+  QuickShare-iPhone:
+    build: { targets: { QuickShare-iPhone: all } }

@@ -1,0 +1,5 @@
+// Shared signing settings. To run on your own iPhone, put your values in Local.xcconfig, which Git ignores:
+//   DEVELOPMENT_TEAM = ABCDE12345
+//   APP_ID = com.yourname.quickshare
+APP_ID = com.erikcapkovic.quickshare
+#include? "Local.xcconfig"

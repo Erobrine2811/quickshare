@@ -1,0 +1,12 @@
+.DS_Store
+/.amp/
+/build/
+DerivedData/
+xcuserdata/
+
+# Made by xcodegen from project.yml
+/QuickShare.xcodeproj/
+/Generated/
+
+# Your own signing settings
+/Local.xcconfig

@@ -1,0 +1,131 @@
+<div align="center">
+
+<img src="docs/media/icon.png" width="128" alt="QuickShare icon">
+
+# QuickShare
+
+**Share your screen between Macs and iPhones over [Tailscale](https://tailscale.com), in any direction.**
+
+[![CI](https://github.com/Erobrine2811/quickshare/actions/workflows/ci.yml/badge.svg)](https://github.com/Erobrine2811/quickshare/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![macOS 14.4+](https://img.shields.io/badge/macOS-14.4%2B-black?logo=apple)
+![iOS 17.4+](https://img.shields.io/badge/iOS-17.4%2B-black?logo=apple)
+
+<img src="docs/media/receive.gif" width="720" alt="A request appears on a Mac. After it is accepted, the other Mac's screen plays in a window.">
+
+</div>
+
+Pick a device, the other person accepts, and they see your screen. There is no account and no server in the middle: the video goes straight through your own Tailscale network, which encrypts it.
+
+- **Mac to iPhone, iPhone to Mac, Mac to Mac, iPhone to iPhone.** All four work the same way.
+- **Sharp video.** HEVC at up to 60 frames per second and 4K. A slow network lowers the quality instead of adding delay.
+- **View only.** The other person can't control your device or reach your files.
+- **Small.** It's native Swift with no dependencies.
+
+## Install
+
+There is no ready-made download yet, so you build it with Xcode 26 or newer. Every device also needs [Tailscale](https://tailscale.com/download), turned on and in the same tailnet.
+
+### Mac
+
+```sh
+brew install xcodegen
+git clone https://github.com/Erobrine2811/quickshare.git
+cd quickshare
+xcodegen
+xcodebuild -project QuickShare.xcodeproj -scheme QuickShare-Mac -configuration Release \
+  -derivedDataPath build CODE_SIGN_IDENTITY=-
+cp -R build/Build/Products/Release/QuickShare.app /Applications/
+open /Applications/QuickShare.app
+```
+
+### iPhone
+
+1. Create a file named `Local.xcconfig` with your Apple team ID and an app ID of your own:
+
+   ```
+   DEVELOPMENT_TEAM = ABCDE12345
+   APP_ID = com.yourname.quickshare
+   ```
+
+2. Run `xcodegen`, then `open QuickShare.xcodeproj`.
+3. Choose the **QuickShare-iPhone** scheme and your iPhone, and press Run.
+
+With a free Apple account, the app stops opening after 7 days until you run it from Xcode again.
+
+## How to use it
+
+### 1. Add your devices
+
+Your own address is at the top of the window. Send it to the other person, or add their device by its address or name. **Find Available Devices** lists the ones with QuickShare open. Drag devices into folders to keep them tidy.
+
+<a href="docs/media/devices.mp4"><img src="docs/media/devices.gif" width="480" alt="Finding a Mac, adding it, and dragging it into a folder"></a>
+
+iOS doesn't let apps read Tailscale's device list. On an iPhone, Find Available Devices only shows devices that have already added that iPhone.
+
+### 2. Share your screen
+
+**On a Mac**, click **Share** next to a device, or press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>S</kbd> in any app and then the key next to a device. Then pick a screen, a window, or an app.
+
+<a href="docs/media/share.mp4"><img src="docs/media/share.gif" width="640" alt="The shortcut opens a small dialog where each available device has a key"></a>
+
+**On an iPhone**, tap **Share** next to a device, tap the round button, then **Start Broadcast**. Sharing continues when you switch to another app.
+
+### 3. Accept a request
+
+The request appears on top of whatever you're doing. Choose **View Screen** or **Decline**. On an iPhone, QuickShare has to be open to get a request.
+
+<a href="docs/media/phone.mp4"><img src="docs/media/phone.gif" width="260" alt="An iPhone gets a request and then shows a Mac's screen"></a>
+
+### Shortcuts on the Mac
+
+These work in every app. Change them under the gear, in **Keyboard Shortcuts…**, where you can also give a device its own shortcut.
+
+| Shortcut | What it does |
+|---|---|
+| <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>S</kbd> | Choose a device to share to |
+| <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>A</kbd> | Accept a request |
+| <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>D</kbd> | Decline a request |
+
+## Limit who can reach you
+
+QuickShare listens only on your Tailscale address, on TCP port 47800, so nothing is open on Wi-Fi or the internet. Your Tailscale policy decides which devices in the tailnet can reach that port.
+
+To allow only certain people, open [Access controls](https://login.tailscale.com/admin/acls) and use a group:
+
+```jsonc
+{
+  "groups": {
+    "group:quickshare": ["you@example.com", "friend@example.com"],
+  },
+  "grants": [
+    {
+      "src": ["group:quickshare"],
+      "dst": ["group:quickshare"],
+      "ip": ["tcp:47800"],
+    },
+  ],
+}
+```
+
+Rules only add access. If your policy still has the default rule that allows everything, this one limits nothing until you remove that rule. Check first what else depends on it.
+
+[SECURITY.md](SECURITY.md) explains what protects a share and how to report a problem.
+
+## If something doesn't work
+
+| What you see | What to try |
+|---|---|
+| A device says **Can't connect** | Open QuickShare and turn on Tailscale on that device. If you switched to another tailnet, its address changed, so add it again. |
+| Still **Can't connect** | Your Tailscale policy has to allow TCP port 47800 between the two devices. |
+| Something looks stuck | Click Refresh, or pull down on an iPhone. |
+
+Still stuck? [Open an issue](https://github.com/Erobrine2811/quickshare/issues/new/choose) or ask in [Discussions](https://github.com/Erobrine2811/quickshare/discussions).
+
+## Contributing
+
+Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers the setup, tests, and where things are.
+
+## License
+
+[MIT](LICENSE). QuickShare is an independent project and isn't affiliated with Tailscale or Apple.

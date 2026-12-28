@@ -1,0 +1,216 @@
+import Carbon.HIToolbox
+import SwiftUI
+
+struct Shortcut: Codable, Hashable {
+    var keyCode: UInt32
+    /// Carbon modifier flags.
+    var modifiers: UInt32
+    /// The key as printed on the keyboard it was recorded with.
+    var key: String
+
+    var display: String {
+        [(controlKey, "⌃"), (optionKey, "⌥"), (shiftKey, "⇧"), (cmdKey, "⌘")]
+            .filter { modifiers & UInt32($0.0) != 0 }.map(\.1).joined() + key
+    }
+}
+
+enum ShortcutAction: Hashable {
+    case accept, decline, choose
+    /// Shares to the device with this address.
+    case share(String)
+
+    var id: String {
+        switch self {
+        case .accept: "accept"
+        case .decline: "decline"
+        case .choose: "choose"
+        case .share(let ip): "share \(ip)"
+        }
+    }
+}
+
+/// Keyboard shortcuts that work in every app. macOS needs no permission for these.
+@MainActor @Observable
+final class Shortcuts {
+    /// Window managers such as Rectangle already use many keys with only Control and Option.
+    private static let defaultModifiers = UInt32(controlKey | optionKey | cmdKey)
+
+    private(set) var assigned: [String: Shortcut] = [
+        ShortcutAction.accept.id: Shortcut(keyCode: UInt32(kVK_ANSI_A), modifiers: Shortcuts.defaultModifiers, key: "A"),
+        ShortcutAction.decline.id: Shortcut(keyCode: UInt32(kVK_ANSI_D), modifiers: Shortcuts.defaultModifiers, key: "D"),
+        ShortcutAction.choose.id: Shortcut(keyCode: UInt32(kVK_ANSI_S), modifiers: Shortcuts.defaultModifiers, key: "S"),
+    ]
+    /// Actions whose shortcut macOS refused.
+    private(set) var refused: Set<String> = []
+    private(set) var recording: ShortcutAction?
+
+    @ObservationIgnored private let model: AppModel
+    @ObservationIgnored private var active: [(ref: EventHotKeyRef, action: ShortcutAction)] = []
+    @ObservationIgnored private var monitor: Any?
+
+    init(model: AppModel) {
+        self.model = model
+        if let data = UserDefaults.standard.data(forKey: "shortcuts"),
+           let saved = try? JSONDecoder().decode([String: Shortcut].self, from: data) {
+            assigned = saved
+        }
+    }
+
+    func start() {
+        var pressed = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, context in
+            var id = EventHotKeyID()
+            GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
+                              MemoryLayout<EventHotKeyID>.size, nil, &id)
+            let shortcuts = Unmanaged<Shortcuts>.fromOpaque(context!).takeUnretainedValue()
+            MainActor.assumeIsolated { shortcuts.pressed(Int(id.id)) }
+            return noErr
+        }, 1, &pressed, Unmanaged.passRetained(self).toOpaque(), nil)
+        follow()
+    }
+
+    /// Registers again whenever something `register` reads changes.
+    private func follow() {
+        withObservationTracking { register() } onChange: { [weak self] in
+            Task { @MainActor in self?.follow() }
+        }
+    }
+
+    private func register() {
+        for hotKey in active { UnregisterEventHotKey(hotKey.ref) }
+        active = []
+        refused = []
+        // Existing shortcuts must reach the recorder.
+        guard recording == nil else { return }
+        var actions = [ShortcutAction.choose] + model.devices.map { .share($0.ip) }
+        // Other apps can use these keys while nobody is asking.
+        if model.incoming?.state == .offered { actions += [.accept, .decline] }
+        for action in actions {
+            guard let shortcut = assigned[action.id] else { continue }
+            var ref: EventHotKeyRef?
+            let id = EventHotKeyID(signature: 0x51534852, id: UInt32(active.count))
+            RegisterEventHotKey(shortcut.keyCode, shortcut.modifiers, id, GetApplicationEventTarget(), 0, &ref)
+            if let ref { active.append((ref, action)) } else { refused.insert(action.id) }
+        }
+    }
+
+    private func pressed(_ index: Int) {
+        guard active.indices.contains(index) else { return }
+        switch active[index].action {
+        case .accept: model.incoming?.accept()
+        case .decline: model.incoming?.close()
+        case .choose: SharePanel.toggle(model)
+        case .share(let ip):
+            guard let device = model.devices.first(where: { $0.ip == ip }) else { return }
+            guard model.outgoing.state == .idle else { return SharePanel.show(model) }
+            Task {
+                if await model.check(device) {
+                    model.outgoing.start(device)
+                } else {
+                    SharePanel.show(model, note: "Can't connect to \(device.name).")
+                }
+            }
+        }
+    }
+
+    // MARK: Recording
+
+    func record(_ action: ShortcutAction) {
+        stopRecording()
+        recording = action
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            MainActor.assumeIsolated { self?.recorded(event) }
+            return nil
+        }
+    }
+
+    func stopRecording() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+        recording = nil
+    }
+
+    func clear(_ action: ShortcutAction) {
+        assigned[action.id] = nil
+        save()
+    }
+
+    private func recorded(_ event: NSEvent) {
+        guard let recording else { return }
+        let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        if flags.isEmpty, Int(event.keyCode) == kVK_Escape { return stopRecording() }
+        // A shortcut without one of these would swallow normal typing in every app.
+        guard !flags.isDisjoint(with: [.command, .option, .control]) else { return NSSound.beep() }
+        let modifiers = [(NSEvent.ModifierFlags.control, controlKey), (.option, optionKey), (.shift, shiftKey), (.command, cmdKey)]
+            .filter { flags.contains($0.0) }.reduce(0) { $0 | $1.1 }
+        let shortcut = Shortcut(keyCode: UInt32(event.keyCode), modifiers: UInt32(modifiers), key: Self.name(of: event))
+        // One combination does one thing.
+        assigned = assigned.filter { $0.value.keyCode != shortcut.keyCode || $0.value.modifiers != shortcut.modifiers }
+        assigned[recording.id] = shortcut
+        save()
+        stopRecording()
+    }
+
+    private static func name(of event: NSEvent) -> String {
+        let named = [kVK_Space: "Space", kVK_Return: "↩", kVK_Tab: "⇥", kVK_Delete: "⌫", kVK_Escape: "⎋",
+                     kVK_LeftArrow: "←", kVK_RightArrow: "→", kVK_UpArrow: "↑", kVK_DownArrow: "↓"]
+        if let name = named[Int(event.keyCode)] { return name }
+        if let key = event.specialKey?.unicodeScalar.value, (0xF704...0xF726).contains(key) { return "F\(key - 0xF703)" }
+        return event.characters(byApplyingModifiers: [])?.uppercased() ?? "Key \(event.keyCode)"
+    }
+
+    private func save() {
+        UserDefaults.standard.set(try? JSONEncoder().encode(assigned), forKey: "shortcuts")
+    }
+}
+
+/// Lists every shortcut with a button to change it.
+struct ShortcutSettings: View {
+    let model: AppModel
+    let shortcuts: Shortcuts
+
+    var body: some View {
+        Form {
+            Section {
+                row("Choose a device to share to", .choose)
+                row("Accept a request", .accept)
+                row("Decline a request", .decline)
+            } footer: {
+                Text("These work in every app. Accept and Decline only work while someone is asking.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if !model.devices.isEmpty {
+                Section("Share to a device right away") {
+                    ForEach(model.devices) { row($0.name, .share($0.ip)) }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .frame(minWidth: 400, minHeight: 300)
+        // Also covers closing the window.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
+            shortcuts.stopRecording()
+        }
+    }
+
+    private func row(_ title: String, _ action: ShortcutAction) -> some View {
+        let shortcut = shortcuts.assigned[action.id]
+        return LabeledContent {
+            HStack(spacing: 6) {
+                Button(shortcuts.recording == action ? "Press keys…" : shortcut?.display ?? "Set…") {
+                    if shortcuts.recording == action { shortcuts.stopRecording() } else { shortcuts.record(action) }
+                }
+                .accessibilityLabel("Shortcut for \(title): \(shortcut?.display ?? "none")")
+                if shortcut != nil {
+                    Button("Clear shortcut for \(title)", systemImage: "xmark.circle.fill") { shortcuts.clear(action) }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                }
+            }
+        } label: {
+            Text(title)
+            if shortcuts.refused.contains(action.id) { Text("macOS didn't allow this one. Try another.") }
+        }
+    }
+}
