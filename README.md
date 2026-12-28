@@ -24,7 +24,7 @@ Pick a device, the other person accepts, and they see your screen. There is no a
 
 ## Install
 
-There is no ready-made download yet, so you build it with Xcode 26 or newer. Every device also needs [Tailscale](https://tailscale.com/download), turned on and in the same tailnet.
+There is no ready-made download yet, so you build it with Xcode 26 or newer, or let a coding agent do it. Every device also needs [Tailscale](https://tailscale.com/download), turned on and in the same tailnet.
 
 ### Mac
 
@@ -41,17 +41,47 @@ open /Applications/QuickShare.app
 
 ### iPhone
 
-1. Create a file named `Local.xcconfig` with your Apple team ID and an app ID of your own:
+The Mac app comes first, and the iPhone app isn't in the App Store. You can put it on your own iPhone from a Mac with Xcode. A free Apple account is enough.
 
+1. Get the code. Skip this if you already did it for the Mac app.
+
+   ```sh
+   brew install xcodegen
+   git clone https://github.com/Erobrine2811/quickshare.git
+   cd quickshare
    ```
-   DEVELOPMENT_TEAM = ABCDE12345
-   APP_ID = com.yourname.quickshare
+
+2. Give the app an ID of your own, with your name in place of `yourname`, and open the project:
+
+   ```sh
+   echo "APP_ID = com.yourname.quickshare" > Local.xcconfig
+   xcodegen
+   open QuickShare.xcodeproj
    ```
 
-2. Run `xcodegen`, then `open QuickShare.xcodeproj`.
-3. Choose the **QuickShare-iPhone** scheme and your iPhone, and press Run.
+3. In Xcode, open **Settings > Accounts** and sign in with your Apple account.
+4. Click the project at the top of the sidebar. Under **Signing & Capabilities**, choose your team for both **QuickShare-iPhone** and **Broadcast**.
+5. Connect your iPhone with a cable and tap **Trust** on it. If Xcode asks for Developer Mode, turn it on in **Settings > Privacy & Security** on the iPhone.
+6. At the top of Xcode, choose the **QuickShare-iPhone** scheme and your iPhone, then press Run.
+7. If the iPhone says the developer isn't trusted, allow it in **Settings > General > VPN & Device Management**.
 
-With a free Apple account, the app stops opening after 7 days until you run it from Xcode again.
+With a free account, the app stops opening after 7 days. Press Run again to renew it.
+
+### With a coding agent
+
+Copy this into Amp, Claude Code, Codex, Cursor, or another agent that can run commands on your Mac:
+
+```text
+Install QuickShare on this Mac from https://github.com/Erobrine2811/quickshare. It shares screens between Macs and iPhones over Tailscale.
+
+1. Read README.md and CONTRIBUTING.md in the repository first, and follow their steps.
+2. Check that this Mac has macOS 14.4 or newer, Xcode 26 or newer, Homebrew, and Tailscale turned on. If Xcode or Tailscale is missing, stop and tell me how to get it.
+3. Clone the repository, build the Mac app, copy it to /Applications, and open it. If QuickShare is already there, quit it and replace it.
+4. Ask me if I also want it on my iPhone. If I do, ask for my Apple team ID and an app ID, put them in Local.xcconfig, then build it and install it on my connected iPhone. Tell me when I need to do something on the phone.
+5. Don't change my Tailscale policy, firewall, or other system settings. If something blocks the connection, tell me what to change.
+
+When you're done, tell me this Mac's Tailscale address and how to add my first device.
+```
 
 ## How to use it
 
