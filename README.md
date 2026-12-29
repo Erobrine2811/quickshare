@@ -24,9 +24,19 @@ Pick a device, the other person accepts, and they see your screen. There is no a
 
 ## Install
 
-There is no ready-made download yet, so you build it with Xcode 26 or newer, or let a coding agent do it. Every device also needs [Tailscale](https://tailscale.com/download), turned on and in the same tailnet.
+Every device needs [Tailscale](https://tailscale.com/download), turned on and in the same tailnet.
 
 ### Mac
+
+```sh
+brew tap erobrine2811/quickshare
+brew trust erobrine2811/quickshare
+brew install --cask quickshare
+```
+
+The first time you open QuickShare, macOS blocks it because Apple hasn't notarized it. Open **System Settings > Privacy & Security**, scroll down, and click **Open Anyway**.
+
+To build it yourself instead, you need Xcode 26 or newer:
 
 ```sh
 brew install xcodegen
@@ -75,9 +85,9 @@ Copy this into Amp, Claude Code, Codex, Cursor, or another agent that can run co
 Install QuickShare on this Mac from https://github.com/Erobrine2811/quickshare. It shares screens between Macs and iPhones over Tailscale.
 
 1. Read README.md and CONTRIBUTING.md in the repository first, and follow their steps.
-2. Check that this Mac has macOS 14.4 or newer, Xcode 26 or newer, Homebrew, and Tailscale turned on. If Xcode or Tailscale is missing, stop and tell me how to get it.
-3. Clone the repository, build the Mac app, copy it to /Applications, and open it. If QuickShare is already there, quit it and replace it.
-4. Ask me if I also want it on my iPhone. If I do, ask for my Apple team ID and an app ID, put them in Local.xcconfig, then build it and install it on my connected iPhone. Tell me when I need to do something on the phone.
+2. Check that this Mac has macOS 14.4 or newer, Homebrew, and Tailscale turned on. If one is missing, stop and tell me how to get it.
+3. Install the Mac app with Homebrew, as the README shows, and open it. If macOS blocks it, tell me how to allow it.
+4. Ask me if I also want it on my iPhone. If I do, check for Xcode 26 or newer, clone the repository, ask for my Apple team ID and an app ID, put them in Local.xcconfig, then build it and install it on my connected iPhone. Tell me when I need to do something on the phone.
 5. Don't change my Tailscale policy, firewall, or other system settings. If something blocks the connection, tell me what to change.
 
 When you're done, tell me this Mac's Tailscale address and how to add my first device.
