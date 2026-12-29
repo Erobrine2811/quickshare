@@ -34,7 +34,7 @@ brew trust erobrine2811/quickshare
 brew install --cask quickshare
 ```
 
-The first time you open QuickShare, macOS blocks it because Apple hasn't notarized it. Open **System Settings > Privacy & Security**, scroll down, and click **Open Anyway**.
+Apple has notarized the app. The first time you open it, macOS asks if you're sure, because it came from the internet. Click **Open**.
 
 To build it yourself instead, you need Xcode 26 or newer:
 
@@ -86,7 +86,7 @@ Install QuickShare on this Mac from https://github.com/Erobrine2811/quickshare. 
 
 1. Read README.md and CONTRIBUTING.md in the repository first, and follow their steps.
 2. Check that this Mac has macOS 14.4 or newer, Homebrew, and Tailscale turned on. If one is missing, stop and tell me how to get it.
-3. Install the Mac app with Homebrew, as the README shows, and open it. If macOS blocks it, tell me how to allow it.
+3. Install the Mac app with Homebrew, as the README shows, and open it. If macOS asks to confirm, tell me to click Open.
 4. Ask me if I also want it on my iPhone. If I do, check for Xcode 26 or newer, clone the repository, ask for my Apple team ID and an app ID, put them in Local.xcconfig, then build it and install it on my connected iPhone. Tell me when I need to do something on the phone.
 5. Don't change my Tailscale policy, firewall, or other system settings. If something blocks the connection, tell me what to change.
 
