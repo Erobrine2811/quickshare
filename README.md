@@ -126,6 +126,11 @@ These work in every app. Change them under the gear, in **Keyboard Shortcuts…*
 | <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>S</kbd> | Choose a device to share to |
 | <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>A</kbd> | Accept a request |
 | <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>D</kbd> | Decline a request |
+| Hold <kbd>⌥</kbd><kbd>⌘</kbd> | Draw on your shared screen |
+
+### Draw on your screen
+
+While you share a whole screen from a Mac, hold <kbd>⌥</kbd><kbd>⌘</kbd>. Drag to draw, or click to add a text bubble. The menu at the top switches between the pen, lines, rectangles and circles, changes the color, and clears everything. Lines snap to horizontal or vertical when they are close. Bubbles stay after you let go, so you can type in them, move them, and resize them.
 
 ## Limit who can reach you
 
@@ -156,7 +161,7 @@ Rules only add access. If your policy still has the default rule that allows eve
 
 | What you see | What to try |
 |---|---|
-| A device says **Can't connect** | Open QuickShare and turn on Tailscale on that device. If you switched to another tailnet, its address changed, so add it again. |
+| A device says **Can't connect** | Open QuickShare and turn on Tailscale on that device. If its address changed, for example in another tailnet, choose **Change Address…** from the device's ••• menu. |
 | Still **Can't connect** | Your Tailscale policy has to allow TCP port 47800 between the two devices. |
 | Something looks stuck | Click Refresh, or pull down on an iPhone. |
 

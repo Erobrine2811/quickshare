@@ -11,6 +11,8 @@ final class MacShare: NSObject {
 
     private(set) var state = State.idle
     private(set) var note: String?
+    /// The screen being shared. Nil when only a window or an app is.
+    private(set) var screen: NSScreen?
     var isLive: Bool {
         if case .live = state { true } else { false }
     }
@@ -83,7 +85,17 @@ final class MacShare: NSObject {
             return
         }
         (self.stream, self.output) = (stream, output)
+        screen = Self.screen(of: filter)
         state = .live(device.name)
+    }
+
+    private static func screen(of filter: SCContentFilter) -> NSScreen? {
+        guard filter.style == .display else { return nil }
+        return NSScreen.screens.first {
+            guard let id = $0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID else { return false }
+            if #available(macOS 15.2, *) { return filter.includedDisplays.contains { $0.displayID == id } }
+            return CGDisplayBounds(id) == filter.contentRect
+        } ?? .main
     }
 
     private func reset() {
@@ -92,6 +104,7 @@ final class MacShare: NSObject {
         (self.stream, output, sender, device) = (nil, nil, nil, nil)
         SCContentSharingPicker.shared.remove(self)
         SCContentSharingPicker.shared.isActive = false
+        screen = nil
         state = .idle
     }
 }
