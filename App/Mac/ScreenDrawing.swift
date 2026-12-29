@@ -17,6 +17,20 @@ final class ScreenDrawing {
         ]
     }
 
+    enum Tool: String, CaseIterable {
+        case pen = "Pen", line = "Line", rectangle = "Rectangle", circle = "Circle"
+
+        var symbol: String {
+            switch self {
+            case .pen: "scribble"
+            case .line: "line.diagonal"
+            case .rectangle: "rectangle"
+            case .circle: "circle"
+            }
+        }
+    }
+
+    var tool = Tool.pen
     var ink = Ink.all[0]
 
     @ObservationIgnored private var canvas: DrawingPanel?
@@ -27,7 +41,7 @@ final class ScreenDrawing {
     /// because the capture then leaves these windows out.
     func hold(on screen: NSScreen?) {
         if let screen {
-            let canvas = canvas ?? DrawingPanel(CanvasView(ink: { [unowned self] in ink }, onClick: { [unowned self] in addNote(at: $0) }), level: 0)
+            let canvas = canvas ?? DrawingPanel(CanvasView(drawing: self, onClick: { [unowned self] in addNote(at: $0) }), level: 0)
             self.canvas = canvas
             canvas.setFrame(screen.frame, display: true)
             canvas.ignoresMouseEvents = false
@@ -105,17 +119,18 @@ private final class FirstClickView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-/// Dragging draws a line, and a click without dragging adds a note.
+/// Dragging draws with the chosen tool, and a click without dragging adds a note.
 private final class CanvasView: NSView {
-    private let ink: () -> ScreenDrawing.Ink
+    private unowned let drawing: ScreenDrawing
     private let onClick: (NSPoint) -> Void
     private var start: NSPoint?
     private var last = NSPoint.zero
-    private var path: CGMutablePath?
-    private var line: CAShapeLayer?
+    private var penPath = CGMutablePath()
+    /// What the current drag draws.
+    private var shape: CAShapeLayer?
 
-    init(ink: @escaping () -> ScreenDrawing.Ink, onClick: @escaping (NSPoint) -> Void) {
-        self.ink = ink
+    init(drawing: ScreenDrawing, onClick: @escaping (NSPoint) -> Void) {
+        self.drawing = drawing
         self.onClick = onClick
         super.init(frame: .zero)
         wantsLayer = true
@@ -126,7 +141,7 @@ private final class CanvasView: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     func clear() {
-        (start, path, line) = (nil, nil, nil)
+        (start, shape) = (nil, nil)
         layer?.sublayers = nil
     }
 
@@ -137,31 +152,65 @@ private final class CanvasView: NSView {
     override func mouseDragged(with event: NSEvent) {
         guard let start else { return }
         let point = convert(event.locationInWindow, from: nil)
-        if path == nil {
+        if shape == nil {
             // A hand moves a little during a click.
             guard hypot(point.x - start.x, point.y - start.y) > 4 else { return }
-            let line = CAShapeLayer()
-            line.strokeColor = ink().color.cgColor
-            line.fillColor = nil
-            line.lineWidth = 5
-            line.lineCap = .round
-            line.lineJoin = .round
-            layer?.addSublayer(line)
-            let path = CGMutablePath()
-            path.move(to: start)
-            (self.line, self.path, last) = (line, path, start)
+            let shape = CAShapeLayer()
+            shape.strokeColor = drawing.ink.color.cgColor
+            shape.fillColor = nil
+            shape.lineWidth = 5
+            shape.lineCap = .round
+            shape.lineJoin = .round
+            layer?.addSublayer(shape)
+            self.shape = shape
+            penPath = CGMutablePath()
+            penPath.move(to: start)
+            last = start
         }
-        // Curves through the midpoints look smooth even when the mouse moves fast.
-        path?.addQuadCurve(to: CGPoint(x: (last.x + point.x) / 2, y: (last.y + point.y) / 2), control: last)
+        shape?.path = switch drawing.tool {
+        case .pen: extendPen(to: point)
+        case .line: Self.line(from: start, to: point)
+        case .rectangle: CGPath(rect: Self.box(from: start, to: point), transform: nil)
+        case .circle: Self.circle(from: start, to: point)
+        }
+    }
+
+    /// Curves through the midpoints look smooth even when the mouse moves fast.
+    private func extendPen(to point: NSPoint) -> CGPath? {
+        penPath.addQuadCurve(to: CGPoint(x: (last.x + point.x) / 2, y: (last.y + point.y) / 2), control: last)
         last = point
-        let shown = path?.mutableCopy()
+        let shown = penPath.mutableCopy()
         shown?.addLine(to: point)
-        line?.path = shown
+        return shown
+    }
+
+    /// Snaps to horizontal or vertical within about 5 degrees.
+    private static func line(from start: NSPoint, to end: NSPoint) -> CGPath {
+        let (width, height) = (abs(end.x - start.x), abs(end.y - start.y))
+        var end = end
+        if height < width * 0.09 { end.y = start.y }
+        if width < height * 0.09 { end.x = start.x }
+        let path = CGMutablePath()
+        path.move(to: start)
+        path.addLine(to: end)
+        return path
+    }
+
+    /// An oval that snaps to an even circle when its sides are within 10 percent.
+    private static func circle(from start: NSPoint, to end: NSPoint) -> CGPath {
+        var end = end
+        let (width, height) = (abs(end.x - start.x), abs(end.y - start.y))
+        if abs(width - height) < max(width, height) * 0.1 { end.y = start.y + (end.y < start.y ? -width : width) }
+        return CGPath(ellipseIn: box(from: start, to: end), transform: nil)
+    }
+
+    private static func box(from start: NSPoint, to end: NSPoint) -> CGRect {
+        CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x), height: abs(end.y - start.y))
     }
 
     override func mouseUp(with event: NSEvent) {
-        if start != nil, path == nil, let window { onClick(window.convertPoint(toScreen: event.locationInWindow)) }
-        (start, path, line) = (nil, nil, nil)
+        if start != nil, shape == nil, let window { onClick(window.convertPoint(toScreen: event.locationInWindow)) }
+        (start, shape) = (nil, nil)
     }
 }
 
@@ -172,6 +221,18 @@ private struct DrawingMenu: View {
     var body: some View {
         HStack(spacing: 10) {
             if canDraw {
+                ForEach(ScreenDrawing.Tool.allCases, id: \.self) { tool in
+                    Button { drawing.tool = tool } label: {
+                        Image(systemName: tool.symbol)
+                            .font(.system(size: 15, weight: .medium))
+                            .frame(width: 28, height: 28)
+                            .background(.primary.opacity(drawing.tool == tool ? 0.2 : 0), in: .rect(cornerRadius: 7))
+                            .contentShape(.rect)
+                    }
+                    .accessibilityLabel(tool.rawValue)
+                    .accessibilityAddTraits(drawing.tool == tool ? .isSelected : [])
+                }
+                Divider().frame(height: 20)
                 ForEach(ScreenDrawing.Ink.all, id: \.self) { ink in
                     Button { drawing.ink = ink } label: {
                         Circle().fill(Color(nsColor: ink.color))

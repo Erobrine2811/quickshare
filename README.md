@@ -130,7 +130,7 @@ These work in every app. Change them under the gear, in **Keyboard Shortcuts…*
 
 ### Draw on your screen
 
-While you share a whole screen from a Mac, hold <kbd>⌥</kbd><kbd>⌘</kbd>. Drag to draw, or click to add a text bubble. The menu at the top changes the color and clears everything. Bubbles stay after you let go, so you can type in them, move them, and resize them.
+While you share a whole screen from a Mac, hold <kbd>⌥</kbd><kbd>⌘</kbd>. Drag to draw, or click to add a text bubble. The menu at the top switches between the pen, lines, rectangles and circles, changes the color, and clears everything. Lines snap to horizontal or vertical when they are close. Bubbles stay after you let go, so you can type in them, move them, and resize them.
 
 ## Limit who can reach you
 
