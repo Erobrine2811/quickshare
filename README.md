@@ -156,7 +156,7 @@ Rules only add access. If your policy still has the default rule that allows eve
 
 | What you see | What to try |
 |---|---|
-| A device says **Can't connect** | Open QuickShare and turn on Tailscale on that device. If you switched to another tailnet, its address changed, so add it again. |
+| A device says **Can't connect** | Open QuickShare and turn on Tailscale on that device. If its address changed, for example in another tailnet, choose **Change Address…** from the device's ••• menu. |
 | Still **Can't connect** | Your Tailscale policy has to allow TCP port 47800 between the two devices. |
 | Something looks stuck | Click Refresh, or pull down on an iPhone. |
 

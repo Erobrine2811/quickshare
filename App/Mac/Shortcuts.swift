@@ -50,9 +50,14 @@ final class Shortcuts {
 
     init(model: AppModel) {
         self.model = model
-        if let data = UserDefaults.standard.data(forKey: "shortcuts"),
+        if let data = model.defaults.data(forKey: "shortcuts"),
            let saved = try? JSONDecoder().decode([String: Shortcut].self, from: data) {
             assigned = saved
+        }
+        model.onAddressChange = { [weak self] old, new in
+            guard let self else { return }
+            assigned[ShortcutAction.share(new).id] = assigned.removeValue(forKey: ShortcutAction.share(old).id)
+            save()
         }
     }
 
@@ -160,7 +165,7 @@ final class Shortcuts {
     }
 
     private func save() {
-        UserDefaults.standard.set(try? JSONEncoder().encode(assigned), forKey: "shortcuts")
+        model.defaults.set(try? JSONEncoder().encode(assigned), forKey: "shortcuts")
     }
 }
 

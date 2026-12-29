@@ -18,6 +18,9 @@ final class AppModel {
     let outgoing = MacShare()
     #endif
 
+    /// Runs with the old and the new address when the user changes a device's address.
+    @ObservationIgnored var onAddressChange: ((String, String) -> Void)?
+    @ObservationIgnored let defaults: UserDefaults
     /// Devices that contacted this one, so they can be offered when adding.
     @ObservationIgnored private var contacts: Set<String> = []
     @ObservationIgnored private var listener: NWListener?
@@ -25,12 +28,13 @@ final class AppModel {
     /// Whether the user already knows the port is taken.
     @ObservationIgnored private var warnedAboutPort = false
 
-    init() {
-        if let data = UserDefaults.standard.data(forKey: "devices"),
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        if let data = defaults.data(forKey: "devices"),
            let saved = try? JSONDecoder().decode([Device].self, from: data) {
             devices = saved
         }
-        folders = UserDefaults.standard.stringArray(forKey: "folders") ?? []
+        folders = defaults.stringArray(forKey: "folders") ?? []
         // Lists saved before folders were stored on their own only name them on the devices.
         for folder in devices.compactMap(\.folder) { addFolder(folder) }
     }
@@ -77,16 +81,22 @@ final class AppModel {
         }
     }
 
-    func add(_ host: String) async {
-        let host = host.trimmingCharacters(in: .whitespacesAndNewlines)
+    /// The address of another device, or nil after telling the user what is wrong with `host`.
+    private func resolve(_ host: String) async -> String? {
         guard let ip = await Tailnet.resolve(host) else {
             message = "No Tailscale device found for “\(host)”."
-            return
+            return nil
         }
         guard ip != Tailnet.localIP() else {
             message = "That is this device's own address."
-            return
+            return nil
         }
+        return ip
+    }
+
+    func add(_ host: String) async {
+        let host = host.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let ip = await resolve(host) else { return }
         let device = Device(ip: ip, name: await Tailnet.name(of: ip) ?? host)
         add(device)
         _ = await check(device)
@@ -126,6 +136,22 @@ final class AppModel {
         update({ $0.ip == device.ip }) { $0.name = name }
     }
 
+    /// Keeps the device's name, icon, folder, and shortcut.
+    func changeAddress(of device: Device, to host: String) async {
+        guard let ip = await resolve(host), ip != device.ip else { return }
+        if let other = devices.first(where: { $0.ip == ip }) {
+            message = "\(other.name) already has the address \(ip)."
+            return
+        }
+        onAddressChange?(device.ip, ip)
+        update({ $0.ip == device.ip }) {
+            // A device added without a known name is named after its address.
+            if $0.name == $0.ip { $0.name = ip }
+            $0.ip = ip
+        }
+        if let changed = devices.first(where: { $0.ip == ip }) { _ = await check(changed) }
+    }
+
     func setIcon(_ icon: String, for device: Device) {
         update({ $0.ip == device.ip }) { $0.icon = icon }
     }
@@ -160,8 +186,8 @@ final class AppModel {
     }
 
     private func save() {
-        UserDefaults.standard.set(try? JSONEncoder().encode(devices), forKey: "devices")
-        UserDefaults.standard.set(folders, forKey: "folders")
+        defaults.set(try? JSONEncoder().encode(devices), forKey: "devices")
+        defaults.set(folders, forKey: "folders")
     }
 
     func name(of ip: String) async -> String {

@@ -16,6 +16,36 @@ final class QuickShareTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode([Device].self, from: saved), [Device(ip: "100.64.0.2", name: "phone")])
     }
 
+    @MainActor func testChangingAnAddressKeepsEverythingElse() async throws {
+        let suite = "quickshare.tests.address"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let key = Shortcut(keyCode: 18, modifiers: 256, key: "1")
+        defaults.set(try JSONEncoder().encode(["share 100.64.0.2": key]), forKey: "shortcuts")
+        let model = AppModel(defaults: defaults)
+        let shortcuts = Shortcuts(model: model)
+        let phone = Device(ip: "100.64.0.2", name: "phone", folder: "Home", icon: "iphone")
+        let mac = Device(ip: "100.64.0.3", name: "mac")
+        model.add(phone)
+        model.add(mac)
+
+        await model.changeAddress(of: phone, to: "100.64.0.3")
+        XCTAssertEqual(model.devices, [phone, mac], "Another device has that address")
+        XCTAssertNotNil(model.message)
+        await model.changeAddress(of: phone, to: "192.168.1.5")
+        XCTAssertEqual(model.devices, [phone, mac], "Not a Tailscale address")
+
+        await model.changeAddress(of: phone, to: "100.64.0.9")
+        let moved = Device(ip: "100.64.0.9", name: "phone", folder: "Home", icon: "iphone")
+        XCTAssertEqual(model.devices, [moved, mac])
+        XCTAssertEqual(shortcuts.assigned, ["share 100.64.0.9": key])
+        // Both survive a restart.
+        let restarted = AppModel(defaults: defaults)
+        XCTAssertEqual(restarted.devices, [moved, mac])
+        XCTAssertEqual(Shortcuts(model: restarted).assigned, ["share 100.64.0.9": key])
+    }
+
     /// The iPhone app listens again each time it returns to the screen.
     @MainActor func testListeningAgainKeepsThePort() async throws {
         let model = AppModel()

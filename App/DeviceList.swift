@@ -38,14 +38,19 @@ struct DeviceList: View {
 
     /// What the text field is asking for.
     private enum Prompt: Equatable {
-        case rename(Device), newFolder(Device?), renameFolder(String)
+        case rename(Device), changeAddress(Device), newFolder(Device?), renameFolder(String)
 
         var title: String {
             switch self {
             case .rename: "Rename Device"
+            case .changeAddress: "Change Address"
             case .newFolder: "New Folder"
             case .renameFolder: "Rename Folder"
             }
+        }
+
+        var field: String {
+            if case .changeAddress = self { "Tailscale address or name" } else { "Name" }
         }
     }
 
@@ -75,7 +80,7 @@ struct DeviceList: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(prompt.title).font(.subheadline.weight(.semibold))
                     HStack {
-                        TextField("Name", text: $text)
+                        TextField(prompt.field, text: $text)
                             .textFieldStyle(.roundedBorder)
                             .focused($isTyping)
                         Button("Cancel", role: .cancel) { isPrompting = false }
@@ -155,9 +160,9 @@ struct DeviceList: View {
                 Menu("Add", systemImage: "plus") { addActions }
             }
             .alert(prompt.title, isPresented: $isPrompting) {
-                TextField("Name", text: $text)
+                TextField(prompt.field, text: $text)
                     .autocorrectionDisabled()
-                    .textInputAutocapitalization(.words)
+                    .textInputAutocapitalization(prompt.field == "Name" ? .words : .never)
                 Button("Save") { submit() }
                 Button("Cancel", role: .cancel) {}
             }
@@ -352,6 +357,7 @@ struct DeviceList: View {
 
     @ViewBuilder private func actions(_ device: Device) -> some View {
         Button("Rename…") { ask(.rename(device), text: device.name) }
+        Button("Change Address…") { ask(.changeAddress(device), text: device.ip) }
         Picker("Change Icon", selection: Binding { device.symbol } set: { model.setIcon($0, for: device) }) {
             ForEach(Self.icons, id: \.symbol) { Label($0.name, systemImage: $0.symbol).labelStyle(.titleAndIcon) }
         }
@@ -381,6 +387,7 @@ struct DeviceList: View {
         isPrompting = false
         switch prompt {
         case .rename(let device): model.rename(device, to: text)
+        case .changeAddress(let device): Task { await model.changeAddress(of: device, to: text) }
         case .newFolder(let device?): model.move(device, to: text)
         case .newFolder(nil): model.addFolder(text)
         case .renameFolder(let folder): model.renameFolder(folder, to: text)

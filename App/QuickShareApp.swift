@@ -9,11 +9,59 @@ struct QuickShareApp: App {
         MenuBarExtra {
             delegate.devices(isCard: true).frame(width: 360, height: 400)
         } label: {
-            let isLive = delegate.model.outgoing.isLive
-            (isLive ? Image(systemName: "record.circle") : Image("MenuBar"))
-                .accessibilityLabel(isLive ? "QuickShare, sharing your screen" : "QuickShare")
+            MenuBarIcon(model: delegate.model)
         }
         .menuBarExtraStyle(.window)
+    }
+}
+
+/// Red while this Mac's screen is shared. Fades in and out while someone has to accept a share, here or on the other device.
+private struct MenuBarIcon: View {
+    let model: AppModel
+    @State private var opacity = 1.0
+
+    private var isAsked: Bool { model.incoming?.state == .offered }
+    private var isWaiting: Bool {
+        if case .asking = model.outgoing.state { true } else { isAsked }
+    }
+
+    var body: some View {
+        Image(nsImage: image)
+            .accessibilityLabel(label)
+            .task(id: isWaiting) {
+                opacity = 1
+                guard isWaiting else { return }
+                if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return opacity = 0.4 }
+                let start = Date.now
+                while (try? await Task.sleep(for: .milliseconds(80))) != nil {
+                    opacity = 0.6 + 0.4 * cos(Date.now.timeIntervalSince(start) * 2 * .pi / 1.6)
+                }
+            }
+    }
+
+    /// Drawn by hand because the menu bar ignores SwiftUI colors, opacity, and animations.
+    private var image: NSImage {
+        let icon = NSImage(resource: .menuBar)
+        let (isLive, opacity) = (model.outgoing.isLive, opacity)
+        let image = NSImage(size: icon.size, flipped: false) { rect in
+            icon.draw(in: rect, from: .zero, operation: .sourceOver, fraction: opacity)
+            if isLive {
+                NSColor.systemRed.set()
+                rect.fill(using: .sourceAtop)
+            }
+            return true
+        }
+        image.isTemplate = !isLive
+        return image
+    }
+
+    private var label: String {
+        if isAsked { return "QuickShare, someone wants to share their screen" }
+        return switch model.outgoing.state {
+        case .asking(let name): "QuickShare, waiting for \(name) to accept"
+        case .live(let name): "QuickShare, sharing your screen to \(name)"
+        case .idle, .picking: "QuickShare"
+        }
     }
 }
 
