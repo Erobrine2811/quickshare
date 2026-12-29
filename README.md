@@ -126,11 +126,11 @@ These work in every app. Change them under the gear, in **Keyboard Shortcuts…*
 | <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>S</kbd> | Choose a device to share to |
 | <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>A</kbd> | Accept a request |
 | <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>D</kbd> | Decline a request |
-| Hold <kbd>⌥</kbd><kbd>⌘</kbd><kbd>A</kbd> | Draw on your shared screen |
+| Hold <kbd>⌥</kbd><kbd>⌘</kbd> | Draw on your shared screen |
 
 ### Draw on your screen
 
-While you share a whole screen from a Mac, hold <kbd>⌥</kbd><kbd>⌘</kbd><kbd>A</kbd>. Drag to draw, or click to add a text bubble. The menu at the top changes the color and clears everything. Bubbles stay after you let go, so you can type in them, move them, and resize them.
+While you share a whole screen from a Mac, hold <kbd>⌥</kbd><kbd>⌘</kbd>. Drag to draw, or click to add a text bubble. The menu at the top changes the color and clears everything. Bubbles stay after you let go, so you can type in them, move them, and resize them.
 
 ## Limit who can reach you
 
