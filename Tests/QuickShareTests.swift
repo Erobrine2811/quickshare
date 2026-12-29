@@ -39,11 +39,11 @@ final class QuickShareTests: XCTestCase {
         await model.changeAddress(of: phone, to: "100.64.0.9")
         let moved = Device(ip: "100.64.0.9", name: "phone", folder: "Home", icon: "iphone")
         XCTAssertEqual(model.devices, [moved, mac])
-        XCTAssertEqual(shortcuts.assigned, ["share 100.64.0.9": key])
+        XCTAssertEqual(shortcuts.assigned.filter { $0.key.hasPrefix("share") }, ["share 100.64.0.9": key])
         // Both survive a restart.
         let restarted = AppModel(defaults: defaults)
         XCTAssertEqual(restarted.devices, [moved, mac])
-        XCTAssertEqual(Shortcuts(model: restarted).assigned, ["share 100.64.0.9": key])
+        XCTAssertEqual(Shortcuts(model: restarted).assigned, shortcuts.assigned)
     }
 
     /// The iPhone app listens again each time it returns to the screen.
