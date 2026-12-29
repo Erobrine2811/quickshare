@@ -11,6 +11,8 @@ final class AppWindow: NSObject, NSWindowDelegate {
         let existing = open[title] ?? AppWindow(title, size: size, content: NSHostingView(rootView: content()))
         open[title] = existing
         NSApp.setActivationPolicy(.regular)
+        // macOS can keep showing a blank icon it once saved for this path, even after an update.
+        NSApp.applicationIconImage = NSImage(named: "AppIcon")
         existing.window.makeKeyAndOrderFront(nil)
         NSApp.activate()
     }
